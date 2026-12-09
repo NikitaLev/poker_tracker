@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Poker Tracker // Cyberpunk</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Подключаем наш кастомный CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Подключаем Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="container mt-5">
+    
+    <!-- Заголовок и профит -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Poker Tracker</h1>
+        <div class="card p-3 border-0" style="border-left: 4px solid var(--neon-blue) !important;">
+            <h5 class="mb-0 text-white">Профит: <strong class="{% if total_profit > 0 %}text-success{% elif total_profit < 0 %}text-danger{% else %}text-white{% endif %}">{{ "%.2f"|format(total_profit) }}</strong></h5>
+        </div>
+    </div>
+
+    <!-- График -->
+    <div class="card mb-4">
+        <div class="card-header">Динамика профита</div>
+        <div class="card-body">
+            <canvas id="profitChart" height="80"></canvas>
+        </div>
+    </div>
+
+    <!-- Форма добавления -->
+    <div class="card mb-4">
+        <div class="card-header">Добавить турнир</div>
+        <div class="card-body">
+                        <form action="/add" method="POST" class="row g-3">
+                <div class="col-md-2">
+                    <label class="form-label">Бай-ин</label>
+                    <input type="number" step="0.01" name="buyin" class="form-control" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Формат</label>
+                    <select name="format" class="form-select">
+                        <option value="mtt">MTT</option>
+                        <option value="pko">PKO</option>
+                        <option value="spin">Spin</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Игроков</label>
+                    <input type="number" name="field_size" class="form-control">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Место</label>
+                    <input type="number" name="place" class="form-control">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Выплата</label>
+                    <input type="number" step="0.01" name="payout" class="form-control" value="0">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Баунти</label>
+                    <input type="number" step="0.01" name="bounties" class="form-control" value="0">
+                </div>
+                <div class="col-12 mt-3">
+                    <button type="submit" class="btn btn-primary px-4">Добавить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Таблица турниров -->
+    <div class="card mb-5">
+        <div class="card-header">История турниров</div>
+        <div class="card-body p-0">
+                        <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Дата</th>
+                        <th>Формат</th>
+                        <th>Бай-ин</th>
+                        <th>Игроки</th>
+                        <th>Место</th>
+                        <th>Выплата</th>
+                        <th>Баунти</th>
+                        <th>Результат</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in tournaments %}
+                    <tr>
+                        <td>{{ t.date.strftime('%d.%m.%Y') }}</td>
+                        <td>{{ t.format.upper() }}</td>
+                        <td>{{ t.buyin }}</td>
+                        <td>{{ t.field_size or '-' }}</td>
+                        <td>{{ t.place or '-' }}</td>
+                        <td>{{ t.payout }}</td>
+                        <td>{{ t.bounties }}</td>
+                        <td class="{% if t.net_result > 0 %}text-success{% elif t.net_result < 0 %}text-danger{% endif %}">
+                            <strong>{{ "%.2f"|format(t.net_result) }}</strong>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center py-4" style="color: var(--text-muted);">Пока нет турниров. Добавь первый!</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Скрипт для графика -->
+<script>
+    const ctx = document.getElementById('profitChart').getContext('2d');
+    
+    // Данные из Python
+    const labels = {{ chart_labels|tojson }};
+    const data = {{ chart_data|tojson }};
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Общий профит',
+                data: data,
+                borderColor: '#00f0ff', // Неоновый голубой
+                backgroundColor: 'rgba(0, 240, 255, 0.1)',
+                borderWidth: 2,
+                pointBackgroundColor: '#00f0ff',
+                pointBorderColor: '#0d1117',
+                pointRadius: 4,
+                fill: true,
+                tension: 0.3 // Сглаживание линии
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    labels: { color: '#c9d1d9' }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { color: '#30363d' },
+                    ticks: { color: '#8b949e' }
+                },
+                y: {
+                    grid: { color: '#30363d' },
+                    ticks: { color: '#8b949e' }
+                }
+            }
+        }
+    });
+</script>
+</body>
+</html>
