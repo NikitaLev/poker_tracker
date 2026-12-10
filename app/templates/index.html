@@ -4,9 +4,7 @@
     <meta charset="UTF-8">
     <title>Poker Tracker // Cyberpunk</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Подключаем наш кастомный CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <!-- Подключаем Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -15,8 +13,12 @@
     <!-- Заголовок и профит -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1>Poker Tracker</h1>
-        <div class="card p-3 border-0" style="border-left: 4px solid var(--neon-blue) !important;">
-            <h5 class="mb-0 text-white">Профит: <strong class="{% if total_profit > 0 %}text-success{% elif total_profit < 0 %}text-danger{% else %}text-white{% endif %}">{{ "%.2f"|format(total_profit) }}</strong></h5>
+        <div class="d-flex align-items-center gap-3">
+            <a href="{{ url_for('analytics.index') }}" class="btn btn-primary">Аналитика раздач</a>
+            
+            <div class="card p-3 border-0" style="border-left: 4px solid var(--neon-blue) !important;">
+                <h5 class="mb-0 text-white">Профит: <strong class="{% if total_profit > 0 %}text-success{% elif total_profit < 0 %}text-danger{% else %}text-white{% endif %}">{{ "%.2f"|format(total_profit) }}</strong></h5>
+            </div>
         </div>
     </div>
 
@@ -24,7 +26,11 @@
     <div class="card mb-4">
         <div class="card-header">Динамика профита</div>
         <div class="card-body">
-            <canvas id="profitChart" height="80"></canvas>
+            <!-- Передаем данные через data-атрибуты, чтобы линтер не ругался -->
+            <canvas id="profitChart" height="80" 
+                    data-labels='{{ chart_labels|tojson }}' 
+                    data-values='{{ chart_data|tojson }}'>
+            </canvas>
         </div>
     </div>
 
@@ -32,7 +38,11 @@
     <div class="card mb-4">
         <div class="card-header">Добавить турнир</div>
         <div class="card-body">
-                        <form action="/add" method="POST" class="row g-3">
+            <form action="{{ url_for('main.add_tournament') }}" method="POST" class="row g-3">
+                <div class="col-md-2">
+                    <label class="form-label">Название</label>
+                    <input type="text" name="title" class="form-control" placeholder="Daily Main Event">
+                </div>
                 <div class="col-md-2">
                     <label class="form-label">Бай-ин</label>
                     <input type="number" step="0.01" name="buyin" class="form-control" required>
@@ -72,7 +82,7 @@
     <div class="card mb-5">
         <div class="card-header">История турниров</div>
         <div class="card-body p-0">
-                        <table class="table mb-0">
+            <table class="table mb-0">
                 <thead>
                     <tr>
                         <th>Дата</th>
@@ -83,12 +93,16 @@
                         <th>Выплата</th>
                         <th>Баунти</th>
                         <th>Результат</th>
+                        <th>Раздачи</th> <!-- Изменено -->
                     </tr>
                 </thead>
                 <tbody>
                     {% for t in tournaments %}
                     <tr>
-                        <td>{{ t.date.strftime('%d.%m.%Y') }}</td>
+                        <td>
+                            <div>{{ t.title or 'Турнир' }}</div>
+                            <small style="color: var(--text-muted);">{{ t.date.strftime('%d.%m.%Y') }}</small>
+                        </td>
                         <td>{{ t.format.upper() }}</td>
                         <td>{{ t.buyin }}</td>
                         <td>{{ t.field_size or '-' }}</td>
@@ -98,10 +112,16 @@
                         <td class="{% if t.net_result > 0 %}text-success{% elif t.net_result < 0 %}text-danger{% endif %}">
                             <strong>{{ "%.2f"|format(t.net_result) }}</strong>
                         </td>
+                        <td>
+                            <!-- Новая кнопка для перехода к раздачам -->
+                            <a href="{{ url_for('hand_notes.manage_notes', tournament_id=t.id) }}" class="btn btn-sm btn-outline-info" style="white-space: nowrap;">
+                                Раздачи ({{ t.hand_notes|length }})
+                            </a>
+                        </td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="8" class="text-center py-4" style="color: var(--text-muted);">Пока нет турниров. Добавь первый!</td>
+                        <td colspan="9" class="text-center py-4" style="color: var(--text-muted);">Пока нет турниров. Добавь первый!</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -112,11 +132,12 @@
 
 <!-- Скрипт для графика -->
 <script>
-    const ctx = document.getElementById('profitChart').getContext('2d');
+    const canvas = document.getElementById('profitChart');
+    const ctx = canvas.getContext('2d');
     
-    // Данные из Python
-    const labels = {{ chart_labels|tojson }};
-    const data = {{ chart_data|tojson }};
+    // Парсим данные из data-атрибутов
+    const labels = JSON.parse(canvas.dataset.labels);
+    const data = JSON.parse(canvas.dataset.values);
 
     new Chart(ctx, {
         type: 'line',
@@ -125,14 +146,14 @@
             datasets: [{
                 label: 'Общий профит',
                 data: data,
-                borderColor: '#00f0ff', // Неоновый голубой
+                borderColor: '#00f0ff',
                 backgroundColor: 'rgba(0, 240, 255, 0.1)',
                 borderWidth: 2,
                 pointBackgroundColor: '#00f0ff',
                 pointBorderColor: '#0d1117',
                 pointRadius: 4,
                 fill: true,
-                tension: 0.3 // Сглаживание линии
+                tension: 0.3
             }]
         },
         options: {

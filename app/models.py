@@ -3,6 +3,7 @@ from datetime import datetime
 
 class Tournament(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(100), nullable=True) 
     date = db.Column(db.DateTime, default=datetime.utcnow)
     format = db.Column(db.String(20), default='mtt')
     buyin = db.Column(db.Float, nullable=False)
@@ -15,14 +16,20 @@ class Tournament(db.Model):
     def net_result(self):
         return (self.payout + self.bounties) - self.buyin
 
-class Spot(db.Model):
+# Новая модель вместо Spot
+class HandNote(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     tournament_id = db.Column(db.Integer, db.ForeignKey('tournament.id', ondelete='CASCADE'), nullable=False)
-    stage = db.Column(db.String(20))
-    my_stack = db.Column(db.Float)
+    
+    # Карты: сохраняем строкой, например "AsKh" (Ace of spades, King of hearts)
+    hole_cards = db.Column(db.String(10), nullable=False) 
+    
+    stack_bb = db.Column(db.Float, nullable=True) # Опционально, сколько было bb
+    action = db.Column(db.String(20))             # push, call, fold, raise, 3bet
     position = db.Column(db.String(10))
-    action = db.Column(db.String(20))
-    reviewed = db.Column(db.Boolean, default=False)
-    notes = db.Column(db.Text)
+    result = db.Column(db.String(20))             # won, lost, busted
+    notes = db.Column(db.Text)                    # Текстовое описание
+    
+    reviewed = db.Column(db.Boolean, default=False) # Полезный флаг
 
-    tournament = db.relationship('Tournament', backref=db.backref('spots', cascade='all, delete-orphan'))
+    tournament = db.relationship('Tournament', backref=db.backref('hand_notes', cascade='all, delete-orphan'))

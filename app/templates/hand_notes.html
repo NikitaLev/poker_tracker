@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Раздачи турнира: {{ tournament.title or 'Без названия' }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        /* Увеличенная сетка карт */
+        .card-grid { 
+            display: grid; 
+            grid-template-columns: repeat(13, 1fr); 
+            gap: 4px; 
+            max-width: 650px; 
+        }
+        .card-btn {
+            background: #1f242c; border: 1px solid #30363d; color: #c9d1d9;
+            padding: 8px 4px; /* Увеличили отступы */
+            font-size: 1.1rem; /* Увеличили шрифт */
+            cursor: pointer; text-align: center;
+            border-radius: 4px; user-select: none;
+            font-family: monospace;
+        }
+        .card-btn:hover { background: #30363d; }
+        .card-btn.selected { 
+            background: var(--neon-blue); 
+            color: #000; 
+            font-weight: bold; 
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 8px var(--neon-blue);
+        }
+        .card-red { color: #f85149; }
+        .card-black { color: #c9d1d9; }
+        
+        /* Стиль для кнопки подсказки */
+        .info-btn { cursor: pointer; color: var(--neon-blue); margin-left: 5px; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+<div class="container mt-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Раздачи: {{ tournament.title or 'Турнир #' ~ tournament.id }}</h1>
+        <a href="{{ url_for('main.index') }}" class="btn btn-sm btn-outline-light">&larr; Назад</a>
+    </div>
+
+    <!-- Подсказка по позициям (скрытый блок) -->
+    <div class="card mb-4 d-none" id="positionHelp">
+        <div class="card-header text-info">Шпаргалка по позициям (6-max)</div>
+        <div class="card-body text-white" style="font-size: 0.9rem;">
+            <p><strong>BTN (Дилер)</strong> — лучшая позиция, действуешь последним на постфлопе.</p>
+            <p><strong>CO (Cutoff)</strong> — позиция перед дилером, очень сильная.</p>
+            <p><strong>MP (Middle Position)</strong> — средняя позиция (иногда делится на MP1, MP2).</p>
+            <p><strong>UTG (Under The Gun)</strong> — худшая позиция, первый ход после блайндов.</p>
+            <p><strong>SB (Small Blind)</strong> — малый блайнд, действуешь первым на постфлопе.</p>
+            <p><strong>BB (Big Blind)</strong> — большой блайнд, последний на префлопе, но первый на постфлопе.</p>
+            <p class="mb-0 text-muted"><i>Чем позже твоя позиция (ближе к BTN), тем больше рук ты можешь разыгрывать.</i></p>
+        </div>
+    </div>
+
+    <!-- Форма добавления -->
+    <div class="card mb-4">
+        <div class="card-header">Записать раздачу</div>
+        <div class="card-body">
+            <form method="POST" class="row g-3" id="noteForm">
+                <input type="hidden" name="hole_cards" id="holeCardsInput" required>
+
+                <div class="col-md-12">
+                    <label class="form-label">Выберите карты</label>
+                    <div id="cardContainer" class="card-grid"></div>
+                    <div class="mt-3 text-white">
+                        Выбрано: <strong id="selectedCardsDisplay" style="color: var(--neon-blue); font-size: 1.2rem;">Ничего</strong>
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Позиция</label>
+                    <select name="position" class="form-select">
+                        <option value="BTN">BTN (Дилер)</option>
+                        <option value="CO">CO (Cutoff)</option>
+                        <option value="MP">MP (Middle)</option>
+                        <option value="UTG">UTG (Under The Gun)</option>
+                        <option value="SB">SB (Small Blind)</option>
+                        <option value="BB">BB (Big Blind)</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Стек (bb)</label>
+                    <input type="number" step="0.1" name="stack_bb" class="form-control" placeholder="0">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Действие</label>
+                    <select name="action" class="form-select">
+                        <option value="push">Push</option>
+                        <option value="call">Call</option>
+                        <option value="fold">Fold</option>
+                        <option value="raise">Raise</option>
+                        <option value="3bet">3-Bet</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Результат</label>
+                    <select name="result" class="form-select">
+                        <option value="won">Выиграл</option>
+                        <option value="lost">Проиграл</option>
+                        <option value="busted">Вылетел</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Заметка</label>
+                    <input type="text" name="notes" class="form-control" placeholder="Оппонент, борд...">
+                </div>
+                <div class="col-12 mt-3">
+                    <button type="submit" class="btn btn-primary px-4">Сохранить раздачу</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Таблица раздач -->
+    <div class="card mb-5">
+        <div class="card-header">Записанные раздачи</div>
+        <div class="card-body p-0">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Карты</th>
+                        <th>Позиция</th>
+                        <th>Стек (bb)</th>
+                        <th>Действие</th>
+                        <th>Результат</th>
+                        <th>Заметка</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for note in notes %}
+                    <tr>
+                        <td><strong>{{ note.hole_cards }}</strong></td>
+                        <td>{{ note.position or '-' }}</td>
+                        <td>{{ note.stack_bb or '-' }}</td>
+                        <td>{{ note.action }}</td>
+                        <td>
+                            <span class="{% if note.result == 'won' %}text-success{% elif note.result == 'busted' %}text-danger{% else %}text-warning{% endif %}">
+                                {{ note.result }}
+                            </span>
+                        </td>
+                        <td>{{ note.notes or '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4" style="color: var(--text-muted);">Пока нет записей.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    const suits = [
+        { key: 's', symbol: '♠', color: 'black' },
+        { key: 'h', symbol: '♥', color: 'red' },
+        { key: 'd', symbol: '♦', color: 'red' },
+        { key: 'c', symbol: '♣', color: 'black' }
+    ];
+    const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
+    
+    const container = document.getElementById('cardContainer');
+    const input = document.getElementById('holeCardsInput');
+    const display = document.getElementById('selectedCardsDisplay');
+    let selected = [];
+
+    suits.forEach(suit => {
+        ranks.forEach(rank => {
+            const cardCode = rank + suit.key;
+            const btn = document.createElement('div');
+            btn.className = `card-btn card-${suit.color}`;
+            btn.textContent = rank + suit.symbol;
+            btn.dataset.code = cardCode;
+            
+            btn.addEventListener('click', () => {
+                if (selected.includes(cardCode)) {
+                    selected = selected.filter(c => c !== cardCode);
+                } else {
+                    if (selected.length >= 2) selected.shift();
+                    selected.push(cardCode);
+                }
+                updateUI();
+            });
+            container.appendChild(btn);
+        });
+    });
+
+    function updateUI() {
+        document.querySelectorAll('.card-btn').forEach(btn => {
+            btn.classList.toggle('selected', selected.includes(btn.dataset.code));
+        });
+        input.value = selected.join('');
+        display.textContent = selected.length > 0 ? selected.join(' ') : 'Ничего';
+    }
+
+</script>
+</body>
+</html>

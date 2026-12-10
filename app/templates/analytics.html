@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Аналитика раздач</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="container mt-5">
+    
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Аналитика раздач</h1>
+        <a href="{{ url_for('main.index') }}" class="btn btn-sm btn-outline-light">&larr; К турнирам</a>
+    </div>
+
+    <!-- Блок метрик -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card p-3 border-0" style="border-left: 4px solid var(--neon-blue) !important;">
+                <h6 class="text-white mb-2">Всего записей:</h6>
+                <h3 class="text-white mb-0">{{ total_notes }}</h3>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="card p-3 h-100 border-0" style="border-left: 4px solid var(--border-color) !important;">
+                <h6 class="text-white mb-3">Результаты (в текущей выборке):</h6>
+                <div class="d-flex justify-content-around align-items-center">
+                    <div class="text-center">
+                        <div class="fs-4" style="color: var(--neon-green);">{{ won_count }}</div>
+                        <small style="color: var(--text-muted);">WON ({{ winrate }}% Winrate)</small>
+                    </div>
+                    <div class="text-center">
+                        <div class="fs-4" style="color: #d29922;">{{ lost_count }}</div>
+                        <small style="color: var(--text-muted);">LOST</small>
+                    </div>
+                    <div class="text-center">
+                        <div class="fs-4" style="color: var(--neon-red);">{{ busted_count }}</div>
+                        <small style="color: var(--text-muted);">BUSTED (Вылетел)</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Форма фильтров -->
+    <div class="card mb-4">
+        <div class="card-header">Фильтры</div>
+        <div class="card-body">
+            <form method="GET" action="{{ url_for('analytics.index') }}" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Действие</label>
+                    <select name="action" class="form-select">
+                        <option value="">Все действия</option>
+                        <option value="push" {% if current_filters.action == 'push' %}selected{% endif %}>Push</option>
+                        <option value="call" {% if current_filters.action == 'call' %}selected{% endif %}>Call</option>
+                        <option value="fold" {% if current_filters.action == 'fold' %}selected{% endif %}>Fold</option>
+                        <option value="raise" {% if current_filters.action == 'raise' %}selected{% endif %}>Raise</option>
+                        <option value="3bet" {% if current_filters.action == '3bet' %}selected{% endif %}>3-Bet</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Результат</label>
+                    <select name="result" class="form-select">
+                        <option value="">Все результаты</option>
+                        <option value="won" {% if current_filters.result == 'won' %}selected{% endif %}>Won</option>
+                        <option value="lost" {% if current_filters.result == 'lost' %}selected{% endif %}>Lost</option>
+                        <option value="busted" {% if current_filters.result == 'busted' %}selected{% endif %}>Busted</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Стек (bb)</label>
+                    <select name="stack" class="form-select">
+                        <option value="">Любой стек</option>
+                        <option value="low" {% if current_filters.stack == 'low' %}selected{% endif %}>До 15 bb</option>
+                        <option value="mid" {% if current_filters.stack == 'mid' %}selected{% endif %}>15 - 30 bb</option>
+                        <option value="high" {% if current_filters.stack == 'high' %}selected{% endif %}>Более 30 bb</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary w-100">Применить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Таблица раздач -->
+    <div class="card mb-5">
+        <div class="card-header">Все раздачи</div>
+        <div class="card-body p-0">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Турнир ID</th>
+                        <th>Карты</th>
+                        <th>Стек (bb)</th>
+                        <th>Действие</th>
+                        <th>Результат</th>
+                        <th>Заметка</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for note in notes %}
+                    <tr>
+                        <td><a href="{{ url_for('hand_notes.manage_notes', tournament_id=note.tournament_id) }}" style="color: var(--neon-blue); text-decoration: none;">#{{ note.tournament_id }}</a></td>
+                        <td><strong>{{ note.hole_cards }}</strong></td>
+                        <td>{{ note.stack_bb or '-' }}</td>
+                        <td>{{ note.action }}</td>
+                        <td>
+                            {% if note.result == 'won' %}
+                                <span style="color: var(--neon-green);">Won</span>
+                            {% elif note.result == 'busted' %}
+                                <span style="color: var(--neon-red);">Busted</span>
+                            {% else %}
+                                <span style="color: #d29922;">Lost</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ note.notes or '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4" style="color: var(--text-muted);">Нет раздач с такими фильтрами.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>

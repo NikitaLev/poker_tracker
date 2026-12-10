@@ -38,6 +38,7 @@ def add_tournament():
     place = request.form.get('place', type=int)
     
     new_t = Tournament(
+        title=request.form.get('title'),
         buyin=buyin, payout=payout, bounties=bounties, format=format_type,
         field_size=field_size, place=place
     )
