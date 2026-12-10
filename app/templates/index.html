@@ -10,23 +10,19 @@
 <body>
 <div class="container mt-5">
     
-    <!-- Заголовок и профит -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1>Poker Tracker</h1>
         <div class="d-flex align-items-center gap-3">
             <a href="{{ url_for('analytics.index') }}" class="btn btn-primary">Аналитика раздач</a>
-            
             <div class="card p-3 border-0" style="border-left: 4px solid var(--neon-blue) !important;">
                 <h5 class="mb-0 text-white">Профит: <strong class="{% if total_profit > 0 %}text-success{% elif total_profit < 0 %}text-danger{% else %}text-white{% endif %}">{{ "%.2f"|format(total_profit) }}</strong></h5>
             </div>
         </div>
     </div>
 
-    <!-- График -->
     <div class="card mb-4">
-        <div class="card-header">Динамика профита</div>
+        <div class="card-header">Динамика профита (только завершенные)</div>
         <div class="card-body">
-            <!-- Передаем данные через data-атрибуты, чтобы линтер не ругался -->
             <canvas id="profitChart" height="80" 
                     data-labels='{{ chart_labels|tojson }}' 
                     data-values='{{ chart_data|tojson }}'>
@@ -34,20 +30,20 @@
         </div>
     </div>
 
-    <!-- Форма добавления -->
+    <!-- Форма старта -->
     <div class="card mb-4">
-        <div class="card-header">Добавить турнир</div>
+        <div class="card-header">Начать новый турнир</div>
         <div class="card-body">
             <form action="{{ url_for('main.add_tournament') }}" method="POST" class="row g-3">
-                <div class="col-md-2">
+                <div class="col-md-4">
                     <label class="form-label">Название</label>
                     <input type="text" name="title" class="form-control" placeholder="Daily Main Event">
                 </div>
-                <div class="col-md-2">
+                <div class="col-md-3">
                     <label class="form-label">Бай-ин</label>
                     <input type="number" step="0.01" name="buyin" class="form-control" required>
                 </div>
-                <div class="col-md-2">
+                <div class="col-md-3">
                     <label class="form-label">Формат</label>
                     <select name="format" class="form-select">
                         <option value="mtt">MTT</option>
@@ -55,24 +51,8 @@
                         <option value="spin">Spin</option>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label">Игроков</label>
-                    <input type="number" name="field_size" class="form-control">
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label">Место</label>
-                    <input type="number" name="place" class="form-control">
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label">Выплата</label>
-                    <input type="number" step="0.01" name="payout" class="form-control" value="0">
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label">Баунти</label>
-                    <input type="number" step="0.01" name="bounties" class="form-control" value="0">
-                </div>
-                <div class="col-12 mt-3">
-                    <button type="submit" class="btn btn-primary px-4">Добавить</button>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">Старт</button>
                 </div>
             </form>
         </div>
@@ -86,42 +66,47 @@
                 <thead>
                     <tr>
                         <th>Дата</th>
-                        <th>Формат</th>
+                        <th>Название</th>
                         <th>Бай-ин</th>
-                        <th>Игроки</th>
-                        <th>Место</th>
-                        <th>Выплата</th>
-                        <th>Баунти</th>
+                        <th>Место / Игроки</th>
                         <th>Результат</th>
-                        <th>Раздачи</th> <!-- Изменено -->
+                        <th>Действие</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for t in tournaments %}
                     <tr>
+                        <td>{{ t.date.strftime('%d.%m.%Y') }}</td>
+                        <td>{{ t.title or 'Без названия' }}</td>
                         <td>
-                            <div>{{ t.title or 'Турнир' }}</div>
-                            <small style="color: var(--text-muted);">{{ t.date.strftime('%d.%m.%Y') }}</small>
-                        </td>
-                        <td>{{ t.format.upper() }}</td>
-                        <td>{{ t.buyin }}</td>
-                        <td>{{ t.field_size or '-' }}</td>
-                        <td>{{ t.place or '-' }}</td>
-                        <td>{{ t.payout }}</td>
-                        <td>{{ t.bounties }}</td>
-                        <td class="{% if t.net_result > 0 %}text-success{% elif t.net_result < 0 %}text-danger{% endif %}">
-                            <strong>{{ "%.2f"|format(t.net_result) }}</strong>
+                            {{ t.buyin }}
+                            {% if t.reentries > 0 %}
+                                <small style="color: #d29922;">(x{{ t.reentries + 1 }})</small>
+                            {% endif %}
                         </td>
                         <td>
-                            <!-- Новая кнопка для перехода к раздачам -->
-                            <a href="{{ url_for('hand_notes.manage_notes', tournament_id=t.id) }}" class="btn btn-sm btn-outline-info" style="white-space: nowrap;">
-                                Раздачи ({{ t.hand_notes|length }})
-                            </a>
+                            {% if t.status == 'finished' %}
+                                {{ t.place or '-' }} из {{ t.field_size or '-' }}
+                            {% else %}
+                                <span style="color: var(--neon-blue);">В игре...</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if t.status == 'finished' %}
+                                <strong class="{% if t.net_result > 0 %}text-success{% elif t.net_result < 0 %}text-danger{% endif %}">
+                                    {{ "%.2f"|format(t.net_result) }}
+                                </strong>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('main.tournament_detail', tournament_id=t.id) }}" class="btn btn-sm btn-outline-light">Открыть</a>
                         </td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="9" class="text-center py-4" style="color: var(--text-muted);">Пока нет турниров. Добавь первый!</td>
+                        <td colspan="6" class="text-center py-4" style="color: var(--text-muted);">Пока нет турниров.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -130,12 +115,10 @@
     </div>
 </div>
 
-<!-- Скрипт для графика -->
+<!-- График (тот же скрипт) -->
 <script>
     const canvas = document.getElementById('profitChart');
     const ctx = canvas.getContext('2d');
-    
-    // Парсим данные из data-атрибутов
     const labels = JSON.parse(canvas.dataset.labels);
     const data = JSON.parse(canvas.dataset.values);
 
@@ -158,20 +141,10 @@
         },
         options: {
             responsive: true,
-            plugins: {
-                legend: {
-                    labels: { color: '#c9d1d9' }
-                }
-            },
+            plugins: { legend: { labels: { color: '#c9d1d9' } } },
             scales: {
-                x: {
-                    grid: { color: '#30363d' },
-                    ticks: { color: '#8b949e' }
-                },
-                y: {
-                    grid: { color: '#30363d' },
-                    ticks: { color: '#8b949e' }
-                }
+                x: { grid: { color: '#30363d' }, ticks: { color: '#8b949e' } },
+                y: { grid: { color: '#30363d' }, ticks: { color: '#8b949e' } }
             }
         }
     });
